@@ -10,6 +10,11 @@ import com.example.board_service.dto.UserResponseDto;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 @Service
 public class BoardService {
 
@@ -37,13 +42,17 @@ public class BoardService {
                 .orElseThrow(() -> new IllegalArgumentException("게시글을 찾을 수 없습니다."));
 
         // user-service로부터 사용자 정보 불러오기
-        UserResponseDto userResponseDto = userClient.fetchUser(board.getUserId());
+        Optional<UserResponseDto> optionalUserResponseDto = userClient.fetchUser(board.getUserId());
 
         // 응답값 조회하기
-        UserDto userDto = new UserDto(
-                userResponseDto.getUserId(),
-                userResponseDto.getName()
-        );
+        UserDto userDto = null;
+        if(optionalUserResponseDto.isPresent()){
+            UserResponseDto userResponseDto = optionalUserResponseDto.get();
+            userDto = new UserDto(
+                    userResponseDto.getUserId(),
+                    userResponseDto.getName()
+            );
+        }
         BoardResponseDto boardResponseDto = new BoardResponseDto(
                 board.getBoardId(),
                 board.getTitle(),
@@ -51,5 +60,35 @@ public class BoardService {
                 userDto
         );
         return boardResponseDto;
+    }
+
+    public List<BoardResponseDto> getBoards() {
+        List<Board> boards = boardRepository.findAll();
+
+        // userId 목록 추출
+        List<Long> userIds = boards.stream()
+                .map(Board::getUserId)
+                .distinct()
+                .toList();
+
+        List<UserResponseDto> userResponseDtos = userClient.fetchUsersByIds(userIds);
+
+        // userId를 Key로 하는 Map을 생성
+        Map<Long, UserDto> userMap = new HashMap<>();
+        for (UserResponseDto userResponseDto : userResponseDtos) {
+            Long userId = userResponseDto.getUserId();
+            String name = userResponseDto.getName();
+            userMap.put(userId, new UserDto(userId,name));
+        }
+        // 게시글 정보와 사용자 정보를 조합해서 BoardResponseDto 만들기
+        return boards.stream()
+                .map(board -> new BoardResponseDto(
+                        board.getBoardId(),
+                        board.getTitle(),
+                        board.getContent(),
+                        userMap.get(board.getUserId())
+                ))
+                .toList();
+        
     }
 }
