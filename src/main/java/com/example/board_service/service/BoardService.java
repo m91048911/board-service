@@ -1,5 +1,6 @@
 package com.example.board_service.service;
 
+import com.example.board_service.client.PointClient;
 import com.example.board_service.client.UserClient;
 import com.example.board_service.domain.Board;
 import com.example.board_service.domain.BoardRepository;
@@ -20,20 +21,32 @@ public class BoardService {
 
     private final BoardRepository boardRepository;
     private final UserClient userClient;
+    private final PointClient pointClient;
 
-    public BoardService(BoardRepository boardRepository, UserClient userClient) {
+    public BoardService(
+            BoardRepository boardRepository,
+            UserClient userClient,
+            PointClient pointClient
+    ) {
         this.boardRepository = boardRepository;
         this.userClient = userClient;
+        this.pointClient = pointClient;
     }
 
     @Transactional
     public void create(CreateBoardRequestDto createBoardRequestDto){
+        // 게시글 작성 전 100포인트 차감
+        pointClient.deductPoints(createBoardRequestDto.getUserId(), 100);
+
         Board board = new Board(
                 createBoardRequestDto.getTitle(),
                 createBoardRequestDto.getContent(),
                 createBoardRequestDto.getUserId()
         );
         this.boardRepository.save(board);
+
+        // 게시글 작성 시 작성자에게 활동점수 10점 부여
+        userClient.addActivityScore(createBoardRequestDto.getUserId(), 10);
     }
 
     public BoardResponseDto getBoard(Long userId) {
