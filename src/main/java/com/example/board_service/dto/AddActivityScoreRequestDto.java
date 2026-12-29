@@ -13,7 +13,7 @@ public class AddActivityScoreRequestDto {
         return userId;
     }
 
-    public int getAmount() {
+    public int getScore() {
         return score;
     }
 }
